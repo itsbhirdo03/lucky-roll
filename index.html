@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#172b45">
+  <title>Lucky Roll - Yahtzee</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<main class="game">
+
+  <header class="hero">
+    <div class="eyebrow">THE CLASSIC DICE GAME</div>
+    <h1>LUCKY <span>ROLL</span></h1>
+    <p>ROLL THE DICE. MAKE YOUR MARK.</p>
+
+    <div class="stats">
+      <div><strong id="round">1 / 13</strong><small>ROUND</small></div>
+      <div><strong id="rolls">3</strong><small>ROLLS LEFT</small></div>
+      <div><strong id="turn">1 / 1</strong><small>PLAYER TURN</small></div>
+    </div>
+  </header>
+
+  <nav class="toolbar">
+    <span id="status">Welcome to Lucky Roll!</span>
+    <button id="newGame">＋ NEW GAME</button>
+    <button id="sound">♫ SOUND ON</button>
+    <button id="help">HOW TO PLAY</button>
+  </nav>
+
+  <div class="layout">
+
+    <section class="left-column">
+
+      <div class="panel dice-panel">
+        <h2>YOUR DICE TABLE</h2>
+
+        <div id="dice" class="dice"></div>
+
+        <p>Click dice to hold or release them.</p>
+
+        <button id="rollButton" class="roll-button">
+          ⚄ ROLL DICE
+        </button>
+
+        <p id="rollHint">Ready for your first roll.</p>
+        <div id="notification" class="notification hidden"></div>
+      </div>
+
+      <!-- STEVEN'S SPECIAL DICE -->
+      <div id="rigPanel" class="panel rig-panel hidden">
+        <h2>🎩 STEVEN'S LUCKY DICE</h2>
+        <p>Choose the outcome for each die before rolling.</p>
+
+        <div id="rigControls" class="rig-controls"></div>
+
+        <button id="applyRig" class="gold-button">
+          APPLY DICE SETTINGS
+        </button>
+
+        <p id="rigStatus">Your selected dice are ready.</p>
+      </div>
+
+      <div class="panel">
+        <h2>PLAYERS</h2>
+        <div id="players" class="players"></div>
+      </div>
+
+      <div class="panel">
+        <h2>SCOREBOARD</h2>
+        <div id="scoreboard"></div>
+      </div>
+
+      <div class="panel controls">
+        <h2>GAME CONTROLS</h2>
+        <button id="reset">RESET GAME</button>
+        <button id="clearSave">CLEAR SAVED GAME</button>
+      </div>
+
+    </section>
+
+    <section class="panel score-panel">
+
+      <h2>OFFICIAL SCORECARD</h2>
+
+      <div id="scoreTabs" class="score-tabs"></div>
+
+      <p class="instructions">
+        Select an available category after rolling.
+        Each category can only be used once.
+      </p>
+
+      <table>
+        <thead>
+          <tr>
+            <th>CATEGORY</th>
+            <th>POSSIBLE</th>
+            <th>SCORED</th>
+          </tr>
+        </thead>
+        <tbody id="scorecard"></tbody>
+      </table>
+
+      <div class="totals">
+        <p>Upper subtotal <strong id="upper">0</strong></p>
+        <p>Upper bonus <strong id="upperBonus">0</strong></p>
+        <p>Yahtzee bonuses <strong id="bonus">0</strong></p>
+        <hr>
+        <h2>GRAND TOTAL <strong id="total">0</strong></h2>
+      </div>
+
+    </section>
+  </div>
+
+  <footer>
+    LUCKY ROLL · THE CLASSIC GAME OF CHANCE & STRATEGY
+  </footer>
+
+</main>
+
+<!-- GAME MODAL -->
+<div id="modal" class="modal hidden">
+  <div class="modal-content">
+    <div id="modalIcon" class="modal-icon">🎲</div>
+    <h2 id="modalTitle">NEW GAME</h2>
+    <p id="modalDescription"></p>
+    <div id="modalBody"></div>
+    <div id="modalActions" class="modal-actions"></div>
+  </div>
+</div>
+
+<script src="game.js"></script>
+</body>
+</html>

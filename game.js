@@ -1,9 +1,5 @@
 "use strict";
 
-// ======================================
-// YAHTZEE - SIMPLE GAME ENGINE
-// ======================================
-
 const $ = id => document.getElementById(id);
 
 const categories = [
@@ -32,18 +28,17 @@ let round = 1;
 let gameOver = false;
 let rolling = false;
 let sound = true;
+let computerThinking = false;
 
 // Steven's special dice
 let rigValues = [6,6,6,6,6];
 let rigEnabled = false;
 
-// ======================================
 // CREATE PLAYERS
-// ======================================
-
-function createPlayer(name) {
+function createPlayer(name, isComputer = false) {
   return {
     name,
+    isComputer,
     dice: [1,1,1,1,1],
     held: [false,false,false,false,false],
     rolls: 0,
@@ -52,10 +47,7 @@ function createPlayer(name) {
   };
 }
 
-// ======================================
 // NEW GAME
-// ======================================
-
 function newGame() {
   showModal(
     "🎲",
@@ -65,6 +57,7 @@ function newGame() {
       <div class="score-tabs">
         <button id="soloMode">SOLO</button>
         <button id="duoMode">TWO PLAYERS</button>
+         <button id="computerMode">VS COMPUTER</button>
       </div>
 
       <input id="name1" class="name-input"
@@ -82,15 +75,24 @@ function newGame() {
   );
 
   let twoPlayers = false;
+  let vsComputer = false;
 
   $("soloMode").onclick = () => {
     twoPlayers = false;
+    vsComputer = false;
     $("name2Field").classList.add("hidden");
   };
 
   $("duoMode").onclick = () => {
     twoPlayers = true;
+    vsComputer = false;
     $("name2Field").classList.remove("hidden");
+  };
+
+  $("computerMode").onclick = () => {
+    twoPlayers = false;
+    vsComputer = true;
+    $("name2Field").classList.add("hidden");
   };
 
   $("cancelGame").onclick = closeModal;
@@ -104,6 +106,8 @@ function newGame() {
       players.push(
         createPlayer($("name2").value.trim() || "Player 2")
       );
+    } else if (vsComputer) {
+      players.push(createPlayer("Computer", true));
     }
 
     current = 0;
@@ -113,13 +117,11 @@ function newGame() {
 
     closeModal();
     render();
+    startComputerTurn();
   };
 }
 
-// ======================================
 // MODALS
-// ======================================
-
 function showModal(icon,title,description,body,buttons) {
   $("modalIcon").textContent = icon;
   $("modalTitle").textContent = title;
@@ -133,14 +135,11 @@ function closeModal() {
   $("modal").classList.add("hidden");
 }
 
-// ======================================
 // STEVEN'S DICE CONTROLS
-// ======================================
-
 function updateRig() {
   rigEnabled =
     players.length > 0 &&
-    players[0].name === "steven_bhirdo";
+    players[0].name === "itsbhirdo03";
 
   $("rigPanel").classList.toggle("hidden",!rigEnabled);
 
@@ -167,10 +166,7 @@ function updateRig() {
   });
 }
 
-// ======================================
 // DICE CALCULATIONS
-// ======================================
-
 function total(dice) {
   return dice.reduce((a,b) => a+b,0);
 }
@@ -202,10 +198,7 @@ function straight(dice,length) {
   );
 }
 
-// ======================================
 // SCORING
-// ======================================
-
 function score(id,dice) {
   const c = counts(dice);
   const sum = total(dice);
@@ -228,10 +221,7 @@ function score(id,dice) {
   }
 }
 
-// ======================================
 // BONUS YAHTZEE JOKER RULES
-// ======================================
-
 function possibleScore(player,id) {
   if (id in player.scores) return null;
 
@@ -261,10 +251,7 @@ function possibleScore(player,id) {
   return upper.includes(id) ? 0 : null;
 }
 
-// ======================================
 // SCORE TOTALS
-// ======================================
-
 function upperTotal(p) {
   return categories.slice(0,6).reduce(
     (sum,c)=>sum+(p.scores[c[0]]||0),0
@@ -280,10 +267,7 @@ function totalScore(p) {
     +upperBonus(p)+p.bonus;
 }
 
-// ======================================
 // ROLL DICE
-// ======================================
-
 async function rollDice() {
   const p = players[current];
 
@@ -329,23 +313,17 @@ async function rollDice() {
   render();
 }
 
-// ======================================
 // HOLD DICE
-// ======================================
-
 function holdDie(index) {
   const p = players[current];
 
-  if (p.rolls===0 || rolling) return;
+  if (p.rolls===0 || rolling || p.isComputer) return;
 
   p.held[index] = !p.held[index];
   renderDice();
 }
 
-// ======================================
 // SELECT A SCORE
-// ======================================
-
 function recordScore(id) {
   const p = players[current];
 
@@ -382,19 +360,103 @@ function recordScore(id) {
   );
 
   render();
+  startComputerTurn();
 }
 
-// ======================================
-// RENDER DICE
-// ======================================
+// COMPUTER PLAYER
+const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
 
+function bestComputerChoice(player, dice) {
+  const previous = player.dice;
+  player.dice = dice;
+  let bestId = null;
+  let bestValue = -1;
+
+  for (const [id] of categories) {
+    const value = possibleScore(player, id);
+    if (value !== null && value > bestValue) {
+      bestValue = value;
+      bestId = id;
+    }
+  }
+
+  player.dice = previous;
+  return { id: bestId, value: bestValue };
+}
+
+// Simulate likely outcomes for every possible combination of held dice.
+// The computer keeps the combination with the highest expected score.
+function computerHoldChoice(player) {
+  let bestMask = 0;
+  let bestExpected = -Infinity;
+  const dice = player.dice.slice();
+  const simulations = 90;
+
+  for (let mask = 0; mask < 32; mask++) {
+    let expected = 0;
+
+    for (let trial = 0; trial < simulations; trial++) {
+      const result = dice.map((die, i) =>
+        mask & (1 << i) ? die : Math.floor(Math.random() * 6) + 1
+      );
+      expected += bestComputerChoice(player, result).value;
+    }
+
+    expected /= simulations;
+    if (expected > bestExpected) {
+      bestExpected = expected;
+      bestMask = mask;
+    }
+  }
+
+  return Array.from({length: 5}, (_, i) => Boolean(bestMask & (1 << i)));
+}
+
+async function startComputerTurn() {
+  if (computerThinking || gameOver || !players.length ||
+      !players[current].isComputer) return;
+
+  computerThinking = true;
+  const player = players[current];
+  await wait(650);
+
+  while (player.rolls < 3 && !gameOver && players[current] === player) {
+    player.held = player.rolls > 0
+      ? computerHoldChoice(player)
+      : [false, false, false, false, false];
+
+    player.dice = player.dice.map((die, i) =>
+      player.held[i] ? die : Math.floor(Math.random() * 6) + 1
+    );
+    player.rolls++;
+    render();
+    await wait(700);
+  }
+
+  if (gameOver || players[current] !== player) {
+    computerThinking = false;
+    return;
+  }
+
+  const choice = bestComputerChoice(player, player.dice);
+  computerThinking = false;
+
+  if (choice.id !== null) {
+    const categoryName = categories.find(c => c[0] === choice.id)[1];
+    notify("Computer chose " + categoryName + " for " + choice.value + " points.");
+    await wait(650);
+    recordScore(choice.id);
+  }
+}
+
+// RENDER DICE
 function renderDice() {
   const p=players[current];
 
   $("dice").innerHTML=p.dice.map((d,i)=>`
     <button class="die ${p.held[i]?"held":""}"
       data-die="${i}"
-      ${p.rolls===0||rolling||gameOver?"disabled":""}>
+      ${p.rolls===0||rolling||gameOver||p.isComputer?"disabled":""}>
       ${faces[d]}
     </button>
   `).join("");
@@ -404,10 +466,7 @@ function renderDice() {
   });
 }
 
-// ======================================
 // RENDER SCORECARD
-// ======================================
-
 function renderScorecard() {
   const p=players[current];
 
@@ -421,7 +480,7 @@ function renderScorecard() {
         <td>
           <button class="score-button"
             data-score="${id}"
-            ${used||!p.rolls||possible===null?"disabled":""}>
+            ${used||!p.rolls||possible===null||p.isComputer?"disabled":""}>
             ${c[1]}
           </button>
         </td>
@@ -445,10 +504,7 @@ function renderScorecard() {
   $("total").textContent=totalScore(p);
 }
 
-// ======================================
 // RENDER PLAYERS
-// ======================================
-
 function renderPlayers() {
   $("players").innerHTML=players.map((p,i)=>`
     <div class="player-card ${i===current?"active":""}">
@@ -466,10 +522,7 @@ function renderPlayers() {
   `).join("");
 }
 
-// ======================================
 // MAIN DISPLAY
-// ======================================
-
 function render() {
   if (!players.length) return;
 
@@ -480,7 +533,7 @@ function render() {
   $("round").textContent=round+" / 13";
   $("rolls").textContent=3-p.rolls;
   $("turn").textContent=(current+1)+" / "+players.length;
-  $("status").textContent=p.name+"'s turn";
+  $("status").textContent=p.isComputer ? "Computer is thinking..." : p.name+"'s turn";
 
   $("rollHint").textContent=p.rolls===0
     ?"Ready to roll."
@@ -489,7 +542,7 @@ function render() {
       :"Hold dice or roll again.";
 
   $("rollButton").disabled=
-    gameOver||p.rolls>=3||rolling;
+    gameOver||p.rolls>=3||rolling||p.isComputer;
 
   $("rollButton").textContent=
     p.rolls===0?"⚄ ROLL DICE":
@@ -504,10 +557,7 @@ function render() {
   saveGame();
 }
 
-// ======================================
 // SAVE AND LOAD
-// ======================================
-
 function saveGame() {
   try {
     localStorage.setItem(SAVE,JSON.stringify({
@@ -550,7 +600,7 @@ function loadGame() {
         data.rigValues.length!==5||
         !data.rigValues.every(n=>Number.isInteger(n)&&n>=1&&n<=6)) return false;
 
-    players=data.players;
+    players=data.players.map(p=>({...p,isComputer:Boolean(p.isComputer)}));
     current=data.current;
     round=data.round;
     gameOver=Boolean(data.gameOver);
@@ -565,10 +615,7 @@ function loadGame() {
   }
 }
 
-// ======================================
 // WINNER
-// ======================================
-
 function showWinner() {
   const best=Math.max(...players.map(totalScore));
 
@@ -590,10 +637,7 @@ function showWinner() {
   $("playAgain").onclick=newGame;
 }
 
-// ======================================
 // HELP
-// ======================================
-
 function showHelp() {
   showModal(
     "📖",
@@ -621,33 +665,28 @@ function showHelp() {
   $("closeHelp").onclick=closeModal;
 }
 
-// ======================================
 // RESET
-// ======================================
-
 function resetGame() {
   if (!confirm("Reset the current game?")) return;
 
-  players=players.map(p=>createPlayer(p.name));
+  players=players.map(p=>createPlayer(p.name,p.isComputer));
   current=0;
   round=1;
   gameOver=false;
+  computerThinking=false;
   rigValues=[6,6,6,6,6];
 
   render();
 }
 
-// ======================================
 // SMALL UTILITIES
-// ======================================
-
 function escapeHTML(value) {
-  return String(value).replace(/[&<>"']/g,c=>({
-    "&":"&amp;",
-    "<":"&lt;",
-    ">":"&gt;",
-    '"':"&quot;",
-    "'":"&#39;"
+  return String(value).replace(/[&<>"']/g, c => ({
+    "&": "&amp;",
+    "<": "&lt;",
+    ">": "&gt;",
+    '"': "&quot;",
+    "'": "&#39;"
   })[c]);
 }
 
@@ -668,10 +707,7 @@ function celebrate() {
   },2000);
 }
 
-// ======================================
 // BUTTONS
-// ======================================
-
 $("rollButton").onclick=rollDice;
 $("newGame").onclick=newGame;
 $("reset").onclick=resetGame;
@@ -686,12 +722,10 @@ $("sound").onclick=()=>{
   render();
 };
 
-// ======================================
 // START GAME
-// ======================================
-
 if (loadGame()) {
   render();
+  startComputerTurn();
 
   if (gameOver) showWinner();
 } else {
